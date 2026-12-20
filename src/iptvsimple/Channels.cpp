@@ -11,7 +11,8 @@
 #include "utilities/FileUtils.h"
 #include "utilities/Logger.h"
 
-#include <regex>
+#include <algorithm>
+#include <cctype>
 
 #include <kodi/tools/StringUtils.h>
 
@@ -33,8 +34,39 @@ bool Channels::Init()
 void Channels::Clear()
 {
   m_channels.clear();
+  m_tvgIdIndex.clear();
+  m_tvgNameIndex.clear();
+  m_channelNameIndex.clear();
+  m_uniqueIdIndex.clear();
   m_channelsLoadFailed = false;
   m_currentChannelNumber = m_settings->GetStartChannelNumber();
+}
+
+std::string Channels::ToLower(const std::string& str)
+{
+  std::string result = str;
+  std::transform(result.begin(), result.end(), result.begin(),
+                 [](unsigned char c) { return std::tolower(c); });
+  return result;
+}
+
+void Channels::IndexChannel(size_t idx)
+{
+  const auto& ch = m_channels[idx];
+
+  std::string lowerTvgId = ToLower(ch.GetTvgId());
+  if (!lowerTvgId.empty())
+    m_tvgIdIndex.emplace(lowerTvgId, idx);
+
+  std::string lowerTvgName = ToLower(ch.GetTvgName());
+  if (!lowerTvgName.empty())
+    m_tvgNameIndex.emplace(lowerTvgName, idx);
+
+  std::string lowerChannelName = ToLower(ch.GetChannelName());
+  if (!lowerChannelName.empty())
+    m_channelNameIndex.emplace(lowerChannelName, idx);
+
+  m_uniqueIdIndex.emplace(ch.GetUniqueId(), idx);
 }
 
 int Channels::GetChannelsAmount() const
@@ -78,16 +110,12 @@ bool Channels::GetChannel(const kodi::addon::PVRChannel& channel, Channel& myCha
 
 bool Channels::GetChannel(int uniqueId, Channel& myChannel) const
 {
-  for (const auto& thisChannel : m_channels)
+  auto it = m_uniqueIdIndex.find(uniqueId);
+  if (it != m_uniqueIdIndex.end())
   {
-    if (thisChannel.GetUniqueId() == uniqueId)
-    {
-      thisChannel.UpdateTo(myChannel);
-
-      return true;
-    }
+    m_channels[it->second].UpdateTo(myChannel);
+    return true;
   }
-
   return false;
 }
 
@@ -117,6 +145,7 @@ bool Channels::AddChannel(Channel& channel, std::vector<int>& groupIdList, Chann
     return false;
 
   m_channels.emplace_back(channel);
+  IndexChannel(m_channels.size() - 1);
 
   m_currentChannelNumber++;
 
@@ -125,39 +154,44 @@ bool Channels::AddChannel(Channel& channel, std::vector<int>& groupIdList, Chann
 
 Channel* Channels::GetChannel(int uniqueId)
 {
-  for (auto& myChannel : m_channels)
-  {
-    if (myChannel.GetUniqueId() == uniqueId)
-      return &myChannel;
-  }
+  auto it = m_uniqueIdIndex.find(uniqueId);
+  if (it != m_uniqueIdIndex.end())
+    return &m_channels[it->second];
+  return nullptr;
+}
 
+const Channel* Channels::GetChannel(int uniqueId) const
+{
+  auto it = m_uniqueIdIndex.find(uniqueId);
+  if (it != m_uniqueIdIndex.end())
+    return &m_channels[it->second];
   return nullptr;
 }
 
 const Channel* Channels::FindChannel(const std::string& id, const std::string& displayName) const
 {
-  for (const auto& myChannel : m_channels)
-  {
-    if (StringUtils::EqualsNoCase(myChannel.GetTvgId(), id))
-      return &myChannel;
-  }
+  std::string lowerId = ToLower(id);
+  auto it = m_tvgIdIndex.find(lowerId);
+  if (it != m_tvgIdIndex.end())
+    return &m_channels[it->second];
 
   if (displayName.empty())
     return nullptr;
 
-  const std::string convertedDisplayName = std::regex_replace(displayName, std::regex(" "), "_");
-  for (const auto& myChannel : m_channels)
-  {
-    if (StringUtils::EqualsNoCase(myChannel.GetTvgName(), convertedDisplayName) ||
-        StringUtils::EqualsNoCase(myChannel.GetTvgName(), displayName))
-      return &myChannel;
-  }
+  std::string lowerName = ToLower(displayName);
+  std::string lowerNameUnderscores = lowerName;
+  std::replace(lowerNameUnderscores.begin(), lowerNameUnderscores.end(), ' ', '_');
 
-  for (const auto& myChannel : m_channels)
-  {
-    if (StringUtils::EqualsNoCase(myChannel.GetChannelName(), displayName))
-      return &myChannel;
-  }
+  auto it2 = m_tvgNameIndex.find(lowerNameUnderscores);
+  if (it2 != m_tvgNameIndex.end())
+    return &m_channels[it2->second];
+  it2 = m_tvgNameIndex.find(lowerName);
+  if (it2 != m_tvgNameIndex.end())
+    return &m_channels[it2->second];
+
+  auto it3 = m_channelNameIndex.find(lowerName);
+  if (it3 != m_channelNameIndex.end())
+    return &m_channels[it3->second];
 
   return nullptr;
 }

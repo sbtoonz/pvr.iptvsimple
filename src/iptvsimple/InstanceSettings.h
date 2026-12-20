@@ -19,7 +19,7 @@ namespace iptvsimple
 {
   static const std::string M3U_CACHE_FILENAME = "iptv.m3u.cache";
   static const std::string XMLTV_CACHE_FILENAME = "xmltv.xml.cache";
-  static const std::string ADDON_DATA_BASE_DIR = "special://userdata/addon_data/pvr.iptvsimple";
+  static const std::string ADDON_DATA_BASE_DIR = "special://userdata/addon_data/pvr.iptvsimple.turbo";
   static const std::string DEFAULT_PROVIDER_NAME_MAP_FILE = ADDON_DATA_BASE_DIR + "/providers/providerMappings.xml";
   static const std::string DEFAULT_GENRE_TEXT_MAP_FILE = ADDON_DATA_BASE_DIR + "/genres/genreTextMappings/genres.xml";
   static const int DEFAULT_UDPXY_MULTICAST_RELAY_PORT = 4022;

@@ -45,7 +45,7 @@ ADDON_STATUS CIptvSimpleAddon::Create()
     kodi::Log(addonLevel, "%s", message);
   });
 
-  Logger::GetInstance().SetPrefix("pvr.iptvsimple");
+  Logger::GetInstance().SetPrefix("pvr.iptvsimple.turbo");
 
   Logger::Log(LogLevel::LEVEL_INFO, "%s starting IPTV Simple PVR client...", __func__);
 

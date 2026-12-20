@@ -16,7 +16,7 @@
 namespace iptvsimple
 {
   static const std::string CHANNEL_GROUPS_DIR = "/channelGroups";
-  static const std::string CHANNEL_GROUPS_ADDON_DATA_BASE_DIR = "special://userdata/addon_data/pvr.iptvsimple" + CHANNEL_GROUPS_DIR;
+  static const std::string CHANNEL_GROUPS_ADDON_DATA_BASE_DIR = "special://userdata/addon_data/pvr.iptvsimple.turbo" + CHANNEL_GROUPS_DIR;
 
 /**
    * Represents the current addon settings

@@ -9,7 +9,7 @@ on:
 
 jobs:
   default:
-    if: github.repository == 'kodi-pvr/pvr.iptvsimple'
+    if: github.repository == 'kodi-pvr/pvr.iptvsimple.turbo'
     runs-on: ubuntu-latest
 
     strategy:

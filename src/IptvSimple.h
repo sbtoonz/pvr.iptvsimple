@@ -105,6 +105,7 @@ private:
   iptvsimple::ConnectionManager* connectionManager;
 
   std::atomic<bool> m_running{false};
+  std::atomic<bool> m_epgNeedsInit{false};
   std::thread m_thread;
   std::mutex m_mutex;
   std::atomic_bool m_reloadChannelsGroupsAndEPG{false};

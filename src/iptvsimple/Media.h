@@ -36,11 +36,17 @@ namespace iptvsimple
     void SetGenreMappings(std::vector<iptvsimple::data::EpgGenre>& genreMappings) { m_genreMappings = genreMappings; }
 
   private:
+    static std::string ToLower(const std::string& str);
     data::MediaEntry GetMediaEntry(const std::string& mediaEntryId) const;
     bool IsInVirtualMediaEntryFolder(const data::MediaEntry& mediaEntry) const;
+    void IndexMediaEntry(size_t idx);
 
     std::vector<iptvsimple::data::MediaEntry> m_media;
     std::unordered_map<std::string, iptvsimple::data::MediaEntry> m_mediaIdMap;
+
+    std::unordered_map<std::string, size_t> m_tvgIdIndex;
+    std::unordered_map<std::string, size_t> m_tvgNameIndex;
+    std::unordered_map<std::string, size_t> m_m3uNameIndex;
 
     std::vector<iptvsimple::data::EpgGenre> m_genreMappings;
 

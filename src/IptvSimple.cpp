@@ -70,7 +70,9 @@ void IptvSimple::ConnectionEstablished()
     m_channels.ChannelsLoadFailed();
     m_channelGroups.ChannelGroupsLoadFailed();
   }
-  m_epg.Init(EpgMaxPastDays(), EpgMaxFutureDays());
+  // EPG loads in the background thread — don't block here or Kodi won't
+  // learn about channels until the multi-minute EPG download finishes.
+  m_epgNeedsInit = true;
 
   kodi::Log(ADDON_LOG_INFO, "%s Starting separate client update thread...", __FUNCTION__);
 
@@ -137,6 +139,12 @@ void IptvSimple::Process()
   unsigned int refreshTimer = 0;
   time_t lastRefreshTimeSeconds = std::time(nullptr);
   int lastRefreshHour = m_settings->GetM3URefreshHour(); //ignore if we start during same hour
+
+  if (m_epgNeedsInit)
+  {
+    m_epgNeedsInit = false;
+    m_epg.Init(EpgMaxPastDays(), EpgMaxFutureDays());
+  }
 
   while (m_running)
   {

@@ -9,6 +9,7 @@
 
 #include "../InstanceSettings.h"
 
+#include <cstdlib>
 #include <lzma.h>
 #include <zlib.h>
 
@@ -48,12 +49,47 @@ std::string FileUtils::GetUserDataAddonFilePath(const std::string& userFilePath,
 int FileUtils::GetFileContents(const std::string& url, std::string& content)
 {
   content.clear();
-  kodi::vfs::CFile file;
-  if (file.OpenFile(url))
+
+  // For HTTP(S) URLs, bypass Kodi's slow VFS and use a direct file download
+  if (url.find("http://") == 0 || url.find("https://") == 0)
   {
-    char buffer[1024];
-    while (int bytesRead = file.Read(buffer, 1024))
-      content.append(buffer, bytesRead);
+    // Download to a temp file with compressed transfer, then read it
+    std::string tempPath = kodi::vfs::TranslateSpecialProtocol("special://temp/pvr_turbo_dl.tmp");
+
+#ifdef _WIN32
+    std::string cmd = "curl.exe -s --compressed -o \"" + tempPath + "\" \"" + url + "\"";
+#else
+    std::string cmd = "curl -s --compressed -o \"" + tempPath + "\" \"" + url + "\"";
+#endif
+
+    if (std::system(cmd.c_str()) == 0)
+    {
+      // Read from local file — fast
+      kodi::vfs::CFile file;
+      if (file.OpenFile(tempPath))
+      {
+        char buffer[131072];
+        ssize_t bytesRead;
+        while ((bytesRead = file.Read(buffer, sizeof(buffer))) > 0)
+          content.append(buffer, static_cast<size_t>(bytesRead));
+        file.Close();
+      }
+      kodi::vfs::DeleteFile(tempPath);
+    }
+
+    if (!content.empty())
+      return content.length();
+
+    // Fall through to Kodi VFS if curl failed
+  }
+
+  kodi::vfs::CFile file;
+  if (file.OpenFile(url, ADDON_READ_NO_CACHE))
+  {
+    char buffer[131072];
+    ssize_t bytesRead;
+    while ((bytesRead = file.Read(buffer, sizeof(buffer))) > 0)
+      content.append(buffer, static_cast<size_t>(bytesRead));
   }
 
   return content.length();
@@ -296,12 +332,11 @@ std::string FileUtils::ReadFileContents(kodi::vfs::CFile& file)
 {
   std::string fileContents;
 
-  char buffer[1024];
-  int bytesRead = 0;
+  char buffer[131072];
+  ssize_t bytesRead;
 
-  // Read until EOF or explicit error
-  while ((bytesRead = file.Read(buffer, sizeof(buffer) - 1)) > 0)
-    fileContents.append(buffer, bytesRead);
+  while ((bytesRead = file.Read(buffer, sizeof(buffer))) > 0)
+    fileContents.append(buffer, static_cast<size_t>(bytesRead));
 
   return fileContents;
 }

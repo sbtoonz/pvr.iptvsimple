@@ -11,6 +11,9 @@
 #include "../IptvSimple.h"
 #include "utilities/Logger.h"
 
+#include <algorithm>
+#include <cctype>
+
 #include <kodi/tools/StringUtils.h>
 
 using namespace iptvsimple;
@@ -44,7 +47,35 @@ void Media::Clear()
 {
   m_media.clear();
   m_mediaIdMap.clear();
+  m_tvgIdIndex.clear();
+  m_tvgNameIndex.clear();
+  m_m3uNameIndex.clear();
   m_haveMediaTypes = false;
+}
+
+std::string Media::ToLower(const std::string& str)
+{
+  std::string result = str;
+  std::transform(result.begin(), result.end(), result.begin(),
+                 [](unsigned char c) { return std::tolower(c); });
+  return result;
+}
+
+void Media::IndexMediaEntry(size_t idx)
+{
+  const auto& entry = m_media[idx];
+
+  std::string lowerTvgId = ToLower(entry.GetTvgId());
+  if (!lowerTvgId.empty())
+    m_tvgIdIndex.emplace(lowerTvgId, idx);
+
+  std::string lowerTvgName = ToLower(entry.GetTvgName());
+  if (!lowerTvgName.empty())
+    m_tvgNameIndex.emplace(lowerTvgName, idx);
+
+  std::string lowerM3uName = ToLower(entry.GetM3UName());
+  if (!lowerM3uName.empty())
+    m_m3uNameIndex.emplace(lowerM3uName, idx);
 }
 
 namespace
@@ -96,6 +127,7 @@ bool Media::AddMediaEntry(MediaEntry& mediaEntry, std::vector<int>& groupIdList,
     return false;
 
   m_media.emplace_back(mediaEntry);
+  IndexMediaEntry(m_media.size() - 1);
   m_mediaIdMap.insert({mediaEntryId, mediaEntry});
 
   return true;
@@ -157,28 +189,28 @@ const std::string Media::GetMediaEntryURL(const kodi::addon::PVRRecording& recor
 
 const MediaEntry* Media::FindMediaEntry(const std::string& id, const std::string& displayName) const
 {
-  for (const auto& myMediaEntry : m_media)
-  {
-    if (StringUtils::EqualsNoCase(myMediaEntry.GetTvgId(), id))
-      return &myMediaEntry;
-  }
+  std::string lowerId = ToLower(id);
+  auto it = m_tvgIdIndex.find(lowerId);
+  if (it != m_tvgIdIndex.end())
+    return &m_media[it->second];
 
   if (displayName.empty())
     return nullptr;
 
-  const std::string convertedDisplayName = std::regex_replace(displayName, std::regex(" "), "_");
-  for (const auto& myMediaEntry : m_media)
-  {
-    if (StringUtils::EqualsNoCase(myMediaEntry.GetTvgName(), convertedDisplayName) ||
-        StringUtils::EqualsNoCase(myMediaEntry.GetTvgName(), displayName))
-      return &myMediaEntry;
-  }
+  std::string lowerName = ToLower(displayName);
+  std::string lowerNameUnderscores = lowerName;
+  std::replace(lowerNameUnderscores.begin(), lowerNameUnderscores.end(), ' ', '_');
 
-  for (const auto& myMediaEntry : m_media)
-  {
-    if (StringUtils::EqualsNoCase(myMediaEntry.GetM3UName(), displayName))
-      return &myMediaEntry;
-  }
+  auto it2 = m_tvgNameIndex.find(lowerNameUnderscores);
+  if (it2 != m_tvgNameIndex.end())
+    return &m_media[it2->second];
+  it2 = m_tvgNameIndex.find(lowerName);
+  if (it2 != m_tvgNameIndex.end())
+    return &m_media[it2->second];
+
+  auto it3 = m_m3uNameIndex.find(lowerName);
+  if (it3 != m_m3uNameIndex.end())
+    return &m_media[it3->second];
 
   return nullptr;
 }

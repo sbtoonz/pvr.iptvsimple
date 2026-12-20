@@ -16,6 +16,7 @@
 
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include <kodi/addon-instance/PVR.h>
@@ -60,17 +61,21 @@ namespace iptvsimple
 
     bool LoadEPG(time_t iStart, time_t iEnd);
     bool GetXMLTVFileWithRetries(std::string& data);
-    char* FillBufferFromXMLTVData(std::string& data, std::string& decompressedData);
+    char* FillBufferFromXMLTVData(std::string& data, std::string& decompressedData, size_t& bufferSize);
     bool LoadChannelEpgs(const pugi::xml_node& rootElement);
     void LoadEpgEntries(const pugi::xml_node& rootElement, int epgWindowStart, int epgWindowEnd);
     bool LoadGenres();
 
     void MergeEpgDataIntoMedia();
+    void BuildDisplayNameIndex();
 
     data::ChannelEpg* FindEpgForChannel(const std::string& id) const;
     data::ChannelEpg* FindEpgForChannel(const data::Channel& channel) const;
     data::ChannelEpg* FindEpgForMediaEntry(const data::MediaEntry& mediaEntry) const;
     void ApplyChannelsLogosFromEPG();
+
+    std::string NormalizeEpgId(const std::string& id) const;
+    static std::string ToLower(const std::string& str);
 
     std::string m_xmltvLocation;
     int m_epgTimeShift;
@@ -84,7 +89,8 @@ namespace iptvsimple
 
     iptvsimple::Channels& m_channels;
     iptvsimple::Media& m_media;
-    std::vector<data::ChannelEpg> m_channelEpgs;
+    std::unordered_map<std::string, data::ChannelEpg> m_channelEpgs;
+    std::unordered_map<std::string, data::ChannelEpg*> m_displayNameIndex;
     std::vector<iptvsimple::data::EpgGenre> m_genreMappings;
 
     kodi::addon::CInstancePVRClient* m_client;
