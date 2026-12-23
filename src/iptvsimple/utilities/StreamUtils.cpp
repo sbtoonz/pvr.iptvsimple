@@ -73,9 +73,9 @@ void StreamUtils::SetAllStreamProperties(std::vector<kodi::addon::PVRStreamPrope
     // Using kodi's built in inputstreams
     if (StreamUtils::UseKodiInputstreams(streamType, settings))
     {
-      std::string ffmpegStreamURL = StreamUtils::GetURLWithFFmpegReconnectOptions(streamURL, streamType, channel.GetProperty(PVR_STREAM_PROPERTY_INPUTSTREAM), channel.GetProperty("http-reconnect") == "true" , settings);
+      std::string effectiveURL = StreamUtils::GetURLWithFFmpegReconnectOptions(streamURL, streamType, channel.GetProperty(PVR_STREAM_PROPERTY_INPUTSTREAM), channel.GetProperty("http-reconnect") == "true" , settings);
 
-      properties.emplace_back(PVR_STREAM_PROPERTY_STREAMURL, streamURL);
+      properties.emplace_back(PVR_STREAM_PROPERTY_STREAMURL, effectiveURL);
       if (!channel.HasMimeType() && StreamUtils::HasMimeType(streamType))
         properties.emplace_back(PVR_STREAM_PROPERTY_MIMETYPE, StreamUtils::GetMimeType(streamType));
 
@@ -85,17 +85,15 @@ void StreamUtils::SetAllStreamProperties(std::vector<kodi::addon::PVRStreamPrope
             CheckInputstreamInstalledAndEnabled(CATCHUP_INPUTSTREAM_NAME))
         {
           properties.emplace_back(PVR_STREAM_PROPERTY_INPUTSTREAM, CATCHUP_INPUTSTREAM_NAME);
-          // this property is required to force VideoPlayer for Radio channels
           properties.emplace_back("inputstream-player", "videodefaultplayer");
-          SetFFmpegDirectManifestTypeStreamProperty(properties, channel.GetProperty("inputstream.ffmpegdirect.manifest_type"), streamURL, streamType);
+          SetFFmpegDirectManifestTypeStreamProperty(properties, channel.GetProperty("inputstream.ffmpegdirect.manifest_type"), effectiveURL, streamType);
         }
         else if (channel.SupportsLiveStreamTimeshifting() && isChannelURL &&
                  CheckInputstreamInstalledAndEnabled(INPUTSTREAM_FFMPEGDIRECT))
         {
           properties.emplace_back(PVR_STREAM_PROPERTY_INPUTSTREAM, INPUTSTREAM_FFMPEGDIRECT);
-          // this property is required to force VideoPlayer for Radio channels
           properties.emplace_back("inputstream-player", "videodefaultplayer");
-          SetFFmpegDirectManifestTypeStreamProperty(properties, channel.GetProperty("inputstream.ffmpegdirect.manifest_type"), streamURL, streamType);
+          SetFFmpegDirectManifestTypeStreamProperty(properties, channel.GetProperty("inputstream.ffmpegdirect.manifest_type"), effectiveURL, streamType);
           properties.emplace_back("inputstream.ffmpegdirect.stream_mode", "timeshift");
           properties.emplace_back("inputstream.ffmpegdirect.is_realtime_stream", "true");
         }
@@ -104,6 +102,9 @@ void StreamUtils::SetAllStreamProperties(std::vector<kodi::addon::PVRStreamPrope
           properties.emplace_back(PVR_STREAM_PROPERTY_INPUTSTREAM, PVR_STREAM_PROPERTY_VALUE_INPUTSTREAMFFMPEG);
         }
       }
+
+      if (isChannelURL)
+        properties.emplace_back(PVR_STREAM_PROPERTY_ISREALTIMESTREAM, "true");
     }
     else // inputstream.adaptive
     {
@@ -418,7 +419,8 @@ std::string StreamUtils::GetURLWithFFmpegReconnectOptions(const std::string& str
     if (streamType != StreamType::HLS)
       newStreamUrl = AddHeaderToStreamUrl(newStreamUrl, "reconnect_at_eof", "1");
     newStreamUrl = AddHeaderToStreamUrl(newStreamUrl, "reconnect_streamed", "1");
-    newStreamUrl = AddHeaderToStreamUrl(newStreamUrl, "reconnect_delay_max", "4294");
+    newStreamUrl = AddHeaderToStreamUrl(newStreamUrl, "reconnect_on_network_error", "1");
+    newStreamUrl = AddHeaderToStreamUrl(newStreamUrl, "reconnect_delay_max", "30");
 
     Logger::Log(LogLevel::LEVEL_DEBUG, "%s - FFmpeg Reconnect Stream URL: %s", __FUNCTION__, WebUtils::RedactUrl(newStreamUrl).c_str());
   }
@@ -471,7 +473,10 @@ bool StreamUtils::ChannelSpecifiesInputstream(const iptvsimple::data::Channel& c
 
 bool StreamUtils::SupportsFFmpegReconnect(const StreamType& streamType, const std::string& inputstreamName)
 {
+  // Reconnect on all stream types, not just HLS — IPTV streams drop constantly
   return streamType == StreamType::HLS ||
+         streamType == StreamType::TS ||
+         streamType == StreamType::OTHER_TYPE ||
          inputstreamName == PVR_STREAM_PROPERTY_VALUE_INPUTSTREAMFFMPEG;
 }
 
