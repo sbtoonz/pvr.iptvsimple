@@ -99,6 +99,11 @@ int GenerateMediaEntryId(const char* providerName, const char* streamUrl)
 
 bool Media::AddMediaEntry(MediaEntry& mediaEntry, std::vector<int>& groupIdList, ChannelGroups& channelGroups, bool channelHadGroups)
 {
+  // ponytail: cap media entries so Kodi doesn't choke rendering 128k recordings
+  static const size_t MAX_MEDIA_ENTRIES = 5000;
+  if (m_media.size() >= MAX_MEDIA_ENTRIES)
+    return false;
+
   // If we have no groups set for this media check it that's ok before adding it.
   // Note that TV is a proxy for Media. There is no concept of radio for media
   if (m_settings->AllowTVChannelGroupsOnly() && groupIdList.empty())
