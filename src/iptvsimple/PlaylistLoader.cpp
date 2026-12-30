@@ -176,6 +176,8 @@ bool PlaylistLoader::LoadPlayList()
       isMediaEntry = line.find(MEDIA) != std::string::npos ||
                      line.find(MEDIA_DIR) != std::string::npos ||
                      line.find(MEDIA_SIZE) != std::string::npos ||
+                     line.find("tvg-type=\"movie\"") != std::string::npos ||
+                     line.find("tvg-type=\"series\"") != std::string::npos ||
                      m_settings->MediaForcePlaylist();
 
       overrideRealTime = GetOverrideRealTime(line);
