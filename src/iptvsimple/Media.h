@@ -38,7 +38,6 @@ namespace iptvsimple
   private:
     static std::string ToLower(const std::string& str);
     data::MediaEntry GetMediaEntry(const std::string& mediaEntryId) const;
-    bool IsInVirtualMediaEntryFolder(const data::MediaEntry& mediaEntry) const;
     void IndexMediaEntry(size_t idx);
 
     std::vector<iptvsimple::data::MediaEntry> m_media;

@@ -27,13 +27,21 @@ Media::Media(std::shared_ptr<iptvsimple::InstanceSettings>& settings) : m_settin
 
 void Media::GetMedia(std::vector<kodi::addon::PVRRecording>& kodiRecordings)
 {
+  // Pre-compute folder counts once instead of O(n) scan per entry
+  std::unordered_map<std::string, int> folderCounts;
+  for (const auto& mediaEntry : m_media)
+  {
+    const std::string& folder = mediaEntry.GetFolderTitle();
+    if (!folder.empty())
+      folderCounts[folder]++;
+  }
+
+  kodiRecordings.reserve(m_media.size());
   for (auto& mediaEntry : m_media)
   {
-    Logger::Log(LEVEL_DEBUG, "%s - Transfer mediaEntry '%s', MediaEntry Id '%s'", __func__, mediaEntry.GetTitle().c_str(), mediaEntry.GetMediaEntryId().c_str());
     kodi::addon::PVRRecording kodiRecording;
-
-    mediaEntry.UpdateTo(kodiRecording, IsInVirtualMediaEntryFolder(mediaEntry), m_haveMediaTypes);
-
+    bool isInVirtualFolder = folderCounts[mediaEntry.GetFolderTitle()] > 1;
+    mediaEntry.UpdateTo(kodiRecording, isInVirtualFolder, m_haveMediaTypes);
     kodiRecordings.emplace_back(kodiRecording);
   }
 }
@@ -99,11 +107,6 @@ int GenerateMediaEntryId(const char* providerName, const char* streamUrl)
 
 bool Media::AddMediaEntry(MediaEntry& mediaEntry, std::vector<int>& groupIdList, ChannelGroups& channelGroups, bool channelHadGroups)
 {
-  // ponytail: cap media entries so Kodi doesn't choke rendering 128k recordings
-  static const size_t MAX_MEDIA_ENTRIES = 5000;
-  if (m_media.size() >= MAX_MEDIA_ENTRIES)
-    return false;
-
   // If we have no groups set for this media check it that's ok before adding it.
   // Note that TV is a proxy for Media. There is no concept of radio for media
   if (m_settings->AllowTVChannelGroupsOnly() && groupIdList.empty())
@@ -151,27 +154,6 @@ MediaEntry Media::GetMediaEntry(const std::string& mediaEntryId) const
   return entry;
 }
 
-bool Media::IsInVirtualMediaEntryFolder(const MediaEntry& mediaEntryToCheck) const
-{
-  const std::string& mediaEntryFolderToCheck = mediaEntryToCheck.GetFolderTitle();
-
-  int iMatches = 0;
-  for (const auto& mediaEntry : m_media)
-  {
-    if (mediaEntryFolderToCheck == mediaEntry.GetFolderTitle())
-    {
-      iMatches++;
-      Logger::Log(LEVEL_DEBUG, "%s Found MediaEntry title '%s' in media vector!", __func__, mediaEntryFolderToCheck.c_str());
-      if (iMatches > 1)
-      {
-        Logger::Log(LEVEL_DEBUG, "%s Found MediaEntry title twice '%s' in media vector!", __func__, mediaEntryFolderToCheck.c_str());
-        return true;
-      }
-    }
-  }
-
-  return false;
-}
 
 const MediaEntry Media::GetMediaEntry(const kodi::addon::PVRRecording& recording)
 {
